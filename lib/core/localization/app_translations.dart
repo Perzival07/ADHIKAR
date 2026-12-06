@@ -90,6 +90,16 @@ class AppStrings {
       'filter_all_recent': 'All New Updates',
       'filter_new_schemes': 'New Schemes',
       'filter_new_internships': 'New Internships',
+      'chat_title': 'ADHIKAR Assistant',
+      'chat_open': 'Ask ADHIKAR assistant',
+      'chat_close': 'Close assistant',
+      'chat_greeting': 'Hi! Ask me about any government scheme, e.g. "Who is eligible for Ayushman Bharat?"',
+      'chat_hint': 'Ask about a scheme…',
+      'chat_thinking': 'Thinking…',
+      'chat_sources': 'Sources',
+      'chat_unavailable': 'Sorry, the assistant is unavailable right now. Please try again later.',
+      'chat_clear': 'New conversation',
+      'chat_disclaimer': 'Answers come from scheme documents and may be incomplete. Check the official portal before applying.',
     },
 
     // 2. Hindi (हिन्दी)
@@ -183,6 +193,16 @@ class AppStrings {
       'already_have_account': 'पहले से पंजीकृत हैं?',
       'guest_signin': 'त्वरित डेमो प्रवेश',
       'sign_out_confirm': 'क्या आप वाकई अपने अधिकार खाते से लॉग आउट करना चाहते हैं?',
+      'chat_title': 'अधिकार सहायक',
+      'chat_open': 'अधिकार सहायक से पूछें',
+      'chat_close': 'सहायक बंद करें',
+      'chat_greeting': 'नमस्ते! किसी भी सरकारी योजना के बारे में पूछें, जैसे "आयुष्मान भारत के लिए कौन पात्र है?"',
+      'chat_hint': 'किसी योजना के बारे में पूछें…',
+      'chat_thinking': 'सोच रहा हूँ…',
+      'chat_sources': 'स्रोत',
+      'chat_unavailable': 'क्षमा करें, सहायक अभी उपलब्ध नहीं है। कृपया बाद में पुनः प्रयास करें।',
+      'chat_clear': 'नई बातचीत',
+      'chat_disclaimer': 'उत्तर योजना दस्तावेज़ों से आते हैं और अधूरे हो सकते हैं। आवेदन से पहले आधिकारिक पोर्टल देखें।',
     },
 
     // 3. Marathi (मराठी)

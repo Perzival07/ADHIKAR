@@ -49,6 +49,8 @@ data/scheme_docs/* -> ingestion-service -> parse -> chunk
 | `POST /v1/recommendations` | Ranked schemes with reasons, citations, `missing_info`, and a `more` list; `mode` is `rag` or `rules_only` (+ `fallback_reason`) |
 | `POST /v1/recommendations/stream` | Same, as SSE progress events: `eligibility`, `retrieval`, `llm_token`*, `result` / `error` |
 | `POST /v1/explain` | One scheme in depth (what, documents required, how to apply) for the detail screen |
+| `POST /v1/assistant` | Free-text question answered from retrieved passages with `[n]` citations; `mode` is `rag`, `retrieval_only` (model down) or `no_documents` |
+| `POST /v1/assistant/stream` | Same, as SSE: `retrieval` (sources), `llm_token`*, `result` / `error` |
 | `GET /metrics` | Prometheus metrics (optional bearer token via `RECO_METRICS_TOKEN`) |
 
 `Cache-Control: no-cache` bypasses the response cache (used by the eval harness).

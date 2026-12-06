@@ -41,10 +41,11 @@ def has_prompt(name: str) -> bool:
     return (PROMPTS_DIR / name).exists()
 
 
-def check_versions(recommend: str, explain: str) -> None:
+def check_versions(recommend: str, explain: str, assistant: str = "v1") -> None:
     """Fail fast at startup if a configured prompt version has no files."""
     needed = [f"recommend.{recommend}.system.md", f"recommend.{recommend}.user.md",
-              f"explain.{explain}.system.md", f"explain.{explain}.user.md", "translate.v1.system.md"]
+              f"explain.{explain}.system.md", f"explain.{explain}.user.md", "translate.v1.system.md",
+              *(f"assistant.{assistant}.{part}.md" for part in ("system", "user", "no_docs", "retrieval_only"))]
     missing = [n for n in needed if not has_prompt(n)]
     if missing:
         raise PromptError(f"missing prompt files: {missing}; available recommend versions: {available_versions()}")
@@ -67,8 +68,30 @@ def explain_user(version: str, profile_text: str, scheme_id: str, name: str, sta
         profile_text=profile_text, scheme_id=scheme_id, name=name, status=status, rule_reason=rule_reason, docs=docs)
 
 
+def assistant_system(version: str, language: str) -> str:
+    return _read(f"assistant.{version}.system.md").format(language_name=language_name(language))
+
+
+def assistant_user(version: str, language: str, question: str, docs: str, profile_text: str = "") -> str:
+    person = f"PERSON: {profile_text}\n\n" if profile_text else ""
+    return _read(f"assistant.{version}.user.md").format(
+        person=person, docs=docs, question=question, language_name=language_name(language))
+
+
+def assistant_text(version: str, kind: str) -> str:
+    """Fixed replies used without the model: `no_docs` or `retrieval_only`."""
+    return _read(f"assistant.{version}.{kind}.md")
+
+
 def translate_system(language: str) -> str:
     return _read("translate.v1.system.md").format(language_name=language_name(language))
+
+
+def profile_summary(p: CitizenProfile) -> str:
+    """One line about the person for the assistant prompt (no retrieval keywords)."""
+    gender = {"Female": "woman", "Male": "man"}.get(p.gender, "person")
+    return (f"{p.age}-year-old {gender}, {p.occupation.lower()}, in {p.state}; {p.socialCategory} category; "
+            f"annual family income {p.annualIncomeRange}; ration card: {p.rationCard}.")
 
 
 def _flags(p: CitizenProfile) -> list[str]:

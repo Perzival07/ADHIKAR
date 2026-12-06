@@ -43,6 +43,8 @@ SERVICES: dict[str, tuple[str, int, dict]] = {
     "recommendation-service": ("ADHIKAR recommendation-service (public API)", 8000, {
         "/v1/recommendations": {"post": ("Recommend schemes for a profile", m.RecommendationRequest, m.RecommendationResponse)},
         "/v1/explain": {"post": ("Explain one scheme for a profile (detail screen)", m.ExplainRequest, m.ExplainResponse)},
+        "/v1/assistant": {"post": ("Answer a free-text question from scheme documents (SSE: /v1/assistant/stream)",
+                                   m.AssistantRequest, m.AssistantResponse)},
     }),
 }
 

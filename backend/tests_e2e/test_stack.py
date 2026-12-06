@@ -126,6 +126,15 @@ def test_explain_endpoint(indexed):
     assert httpx.post(f"{BASE}/v1/explain", json={"profile": {}, "scheme_id": "no_such_scheme"}, timeout=30).status_code == 404
 
 
+def test_assistant_endpoint(indexed):
+    r = httpx.post(f"{BASE}/v1/assistant", json={"message": "How much money does PM-KISAN give farmers?", "language": "en"}, timeout=60)
+    assert r.status_code == 200, r.text
+    d = m.AssistantResponse(**r.json())
+    assert d.mode in ("rag", "retrieval_only") and d.answer.strip() and d.sources
+    assert "pm_kisan" in {s.scheme_id for s in d.sources}
+    assert httpx.post(f"{BASE}/v1/assistant", json={"message": ""}, timeout=30).status_code == 422
+
+
 def test_validation_and_privacy_at_the_edge(stack):
     assert httpx.post(f"{BASE}/v1/recommendations", json={"profile": {"name": "Rajesh"}}).status_code == 422
     assert httpx.post(f"{BASE}/v1/recommendations", json={"profile": {}, "pad": "x" * 40000}).status_code == 413

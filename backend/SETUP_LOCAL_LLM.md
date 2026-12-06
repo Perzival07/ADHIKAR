@@ -77,7 +77,7 @@ The Qdrant collection name contains the embedding model id, so switching embedde
 
 | What | Where | Value |
 |---|---|---|
-| `recommender` and `translate` aliases → Ollama | `services/llm-gateway/models.ollama.yaml` | `provider: ollama`, `model: qwen2.5:3b-instruct-q4_K_M`, `options: {num_ctx: 4096, keep_alive: 30m}` |
+| `recommender`, `translate` and `assistant` aliases → Ollama | `services/llm-gateway/models.ollama.yaml` | `provider: ollama`, `model: qwen2.5:3b-instruct-q4_K_M`, `options: {num_ctx: 4096, keep_alive: 30m}` |
 | Gateway | env (set by the script) | `LLMGW_MODELS_FILE=<that file>`, `LLMGW_OLLAMA_BASE_URL=http://127.0.0.1:11434`, `LLMGW_CONCURRENCY=1`, `LLMGW_READ_TIMEOUT=180` |
 | Embeddings | env | `EMBED_PROVIDER=sentence_transformers`, `EMBED_MODEL_PATH=D:\models\bge-m3`, `EMBED_DEVICE=cpu` |
 | Recommendation budget | default | `RECO_CONTEXT_TOKEN_BUDGET=3000`; timeouts raised to `RECO_LLM_TIMEOUT=150`, `RECO_REQUEST_DEADLINE=180` for a cold model |

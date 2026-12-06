@@ -23,9 +23,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sse_starlette.sse import EventSourceResponse
 
+from .assistant import Assistant
 from .clients import Clients, DependencyError
 from .config import Settings, get_settings
-from .contract_models import ExplainRequest, ExplainResponse, RecommendationRequest, RecommendationResponse
+from .contract_models import (
+    AssistantRequest,
+    AssistantResponse,
+    ExplainRequest,
+    ExplainResponse,
+    RecommendationRequest,
+    RecommendationResponse,
+)
 from .limits import BodySizeLimitMiddleware
 from .metrics import Metrics
 from .pipeline import Pipeline
@@ -46,6 +54,7 @@ def create_app(settings: Settings | None = None, transport=None, redis=None, jwk
     redis = redis if redis is not None else make_redis(settings.redis_url)
     clients = Clients(settings, transport, on_circuit_open=lambda name: metrics.inc("circuit_open_total"))
     pipeline = Pipeline(settings, clients, make_cache(redis, "reco:cache", settings.cache_max), metrics)
+    assistant = Assistant(settings, clients, metrics, pipeline.generation_language, pipeline.translate_texts)
     limiter = make_rate_limiter(redis, "reco:rl")
     verifier = None
     if settings.auth_mode != "off":
@@ -75,6 +84,7 @@ def create_app(settings: Settings | None = None, transport=None, redis=None, jwk
     app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIDMiddleware)
     app.state.pipeline = pipeline
+    app.state.assistant = assistant
     app.state.metrics = metrics
     app.state.limiter = limiter
 
@@ -149,9 +159,8 @@ def create_app(settings: Settings | None = None, transport=None, redis=None, jwk
         except DependencyError as e:
             raise HTTPException(503, f"{e.service} unavailable: {e.message}") from e
 
-    @app.post("/v1/recommendations/stream")
-    async def recommendations_stream(req: RecommendationRequest, _p: Principal | None = Depends(edge_guard)):
-        """SSE progress: eligibility -> retrieval -> llm_token* -> result (or error)."""
+    def sse(run, what: str) -> EventSourceResponse:
+        """Run `run(emit)` in a task; stream its progress events, then `result` (or `error`)."""
         queue: asyncio.Queue = asyncio.Queue()
 
         async def emit(event: str, data: dict):
@@ -159,12 +168,12 @@ def create_app(settings: Settings | None = None, transport=None, redis=None, jwk
 
         async def worker():
             try:
-                result = await pipeline.run(req, emit=emit, stream_llm=True)
+                result = await run(emit)
                 await queue.put(("result", result.model_dump(mode="json")))
             except DependencyError as e:
                 await queue.put(("error", {"detail": f"{e.service} unavailable: {e.message}"}))
             except Exception:
-                log.exception("stream pipeline failed")
+                log.exception("%s stream failed", what)
                 await queue.put(("error", {"detail": "internal error"}))
             await queue.put(None)
 
@@ -178,6 +187,23 @@ def create_app(settings: Settings | None = None, transport=None, redis=None, jwk
                 task.cancel()
 
         return EventSourceResponse(events())
+
+    @app.post("/v1/recommendations/stream")
+    async def recommendations_stream(req: RecommendationRequest, _p: Principal | None = Depends(edge_guard)):
+        """SSE progress: eligibility -> retrieval -> llm_token* -> result (or error)."""
+        return sse(lambda emit: pipeline.run(req, emit=emit, stream_llm=True), "recommendation")
+
+    @app.post("/v1/assistant", response_model=AssistantResponse)
+    async def assistant_answer(req: AssistantRequest, _p: Principal | None = Depends(edge_guard)):
+        try:
+            return await assistant.answer(req)
+        except DependencyError as e:
+            raise HTTPException(503, f"{e.service} unavailable: {e.message}") from e
+
+    @app.post("/v1/assistant/stream")
+    async def assistant_stream(req: AssistantRequest, _p: Principal | None = Depends(edge_guard)):
+        """SSE: retrieval {sources} -> llm_token* -> result (or error)."""
+        return sse(lambda emit: assistant.answer(req, emit=emit), "assistant")
 
     return app
 

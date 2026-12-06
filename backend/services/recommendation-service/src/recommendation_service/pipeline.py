@@ -51,13 +51,13 @@ class Pipeline:
         self.s, self.clients, self.cache, self.metrics = settings, clients, cache, metrics
         self.flight: SingleFlight[RecommendationResponse] = SingleFlight()
         self.direct = {x.strip() for x in settings.direct_languages.split(",") if x.strip()}
-        prompts.check_versions(settings.prompt_version, settings.explain_prompt_version)
+        prompts.check_versions(settings.prompt_version, settings.explain_prompt_version, settings.assistant_prompt_version)
 
     def generation_language(self, requested: str) -> str:
         """The language the LLM writes in: the requested one if it is a 'direct' language, else the pivot."""
         return requested if requested in self.direct else self.s.pivot_language
 
-    async def _translate_texts(self, texts: list[str], target: str) -> list[str] | None:
+    async def translate_texts(self, texts: list[str], target: str) -> list[str] | None:
         """Translate via the 'translate' alias. None on any failure (callers keep the pivot-language text)."""
         if not texts:
             return []
@@ -84,7 +84,7 @@ class Pipeline:
         for r in recs:
             flat.append(r.reason)
             flat.extend(r.missing_info)
-        tr = await self._translate_texts(flat, target)
+        tr = await self.translate_texts(flat, target)
         if tr is None:
             return recs  # keep pivot-language text; reason_language already says which language it is
         it = iter(tr)
@@ -285,7 +285,7 @@ class Pipeline:
         lang = gen_lang
         if gen_lang != req.language:
             flat = [explanation, *docs_req, *steps]
-            tr = await self._translate_texts(flat, req.language)
+            tr = await self.translate_texts(flat, req.language)
             if tr is not None:
                 explanation, docs_req, steps = tr[0], tr[1 : 1 + len(docs_req)], tr[1 + len(docs_req) :]
                 lang = req.language

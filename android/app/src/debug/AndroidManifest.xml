@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Debug builds only: the local backend (RAG_API_URL=http://10.0.2.2:8000 from the emulator) is plain HTTP. -->
+    <application android:usesCleartextTraffic="true"/>
 </manifest>

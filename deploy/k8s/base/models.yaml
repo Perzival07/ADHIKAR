@@ -8,6 +8,8 @@ aliases:
     fallback: []
   translate:
     provider: mock
+  assistant:  # in-app assistant: plain-text answers from retrieved passages (no JSON schema)
+    provider: mock
 
 # ---- Example: local model through Ollama (set up on the PC, see plan P13) ----
 #  recommender:

@@ -18,3 +18,7 @@ aliases:
     provider: ollama
     model: "qwen2.5:3b-instruct-q4_K_M"
     options: {num_ctx: 4096, keep_alive: "30m"}
+  assistant:
+    provider: ollama
+    model: "qwen2.5:3b-instruct-q4_K_M"
+    options: {num_ctx: 4096, keep_alive: "30m"}

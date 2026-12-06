@@ -1,0 +1,5 @@
+# Publishes the retrieval service on loopback so the RAG lab page (scripts/rag_chat.py) can query the index from the host.
+#   docker compose -f docker-compose.yml -f docker-compose.chat.yml up -d --wait
+services:
+  retrieval-service:
+    ports: ["127.0.0.1:8014:8004"]

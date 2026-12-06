@@ -168,6 +168,11 @@ flutter run -d chrome            # or -d windows / an Android device / an emulat
 
 Demo logins: `citizen@adhikar.gov.in` or `9876543210`, password `password123`.
 
+**Everything in one command (Windows):** `./run_all.ps1` starts the Docker stack on the mock models, ingests the
+documents and runs the app in Chrome; `./run_all.ps1 -Native` uses the real local LLM instead (section 3.3);
+`./run_all.ps1 -Down` (add `-Native` if used) stops it. With the backend running, a chat button appears on every
+screen (section 5.5); on the mock models it answers with mock text.
+
 ### 3.2 Backend with mock models (no GPU, no downloads)
 
 ```sh
@@ -218,7 +223,7 @@ flowchart LR
     APP["Flutter app (ADHIKAR)<br/>rules engine · 313 schemes · 23 languages"]
   end
   subgraph Edge["Ingress (TLS, body + rps limits)"]
-    ING[/"/v1/recommendations · /v1/explain<br/>/v1/auth/* · /v1/users/* · /.well-known/jwks.json"/]
+    ING[/"/v1/recommendations · /v1/explain · /v1/assistant<br/>/v1/auth/* · /v1/users/* · /.well-known/jwks.json"/]
   end
   subgraph Cluster["Backend (Kubernetes namespace adhikar)"]
     RECO["recommendation-service :8000<br/>orchestrator, cache, rate limits"]
@@ -262,7 +267,7 @@ Plain-text version of the same picture:
                          Internet
                             |
                  Ingress (TLS, body limit, rps limit)
-              /v1/recommendations, /v1/explain | /v1/auth, /v1/users, /.well-known/jwks.json
+              /v1/recommendations, /v1/explain, /v1/assistant | /v1/auth, /v1/users, /.well-known/jwks.json
                     |                                   |
       recommendation-service :8000            auth-service :8006 ---- Postgres (managed)
       (stateless, HPA 3..50)                  (stateless, HPA 3..20)
@@ -393,13 +398,32 @@ sequenceDiagram
 it, and asks the model for a deeper explanation, the documents required and how to apply, validated and cited the
 same way. The app's detail screen uses it when the backend is configured.
 
+### 5.5 In-app assistant (chat)
+
+`POST /v1/assistant {message, history, language, profile?, scheme_id?}` answers a free-text question
+("What documents do I need for Atal Pension?") from the scheme documents. `/v1/assistant/stream` is the same as SSE
+(`retrieval` with the numbered sources, `llm_token`*, `result` / `error`); the app's floating chat button uses it.
+
+1. **Retrieve**: the question plus the previous question (so "which documents?" keeps its topic), top 6 passages,
+   optionally only one scheme (`scheme_id`) and the user's state (`profile`), within a 2000-token budget.
+2. **Generate**: passages go to the `assistant` alias as `<doc n="1" ...>` blocks (escaped, flagged ones marked);
+   the prompt (`prompts/assistant.v1.*`) says to answer only from them and cite `[n]`. Plain text, no JSON schema.
+3. **Check**: `[n]` markers that point at no passage are removed; languages outside `RECO_DIRECT_LANGUAGES` are
+   translated through the `translate` alias.
+4. **Degrade**: no passages → a fixed "not in my documents" reply without calling the model (`mode: no_documents`);
+   model down or empty → the matching passages are listed instead (`mode: retrieval_only` + `fallback_reason`);
+   retrieval down → 503. Auth and rate limits are the same as for recommendations.
+
+`backend/scripts/rag_chat.py` is a separate lab page (http://127.0.0.1:8090) that calls Ollama directly to compare
+answers with and without retrieved context; the app does not use it.
+
 ---
 
 ## 6. Services, ports and contracts
 
 | Service | Port | Env prefix | State | Public endpoints | Calls |
 |---|---|---|---|---|---|
-| recommendation-service | 8000 | `RECO_` | Redis (cache, limits) | `POST /v1/recommendations`, `POST /v1/recommendations/stream` (SSE), `POST /v1/explain`, `POST /v1/admin/cache/clear` | eligibility, retrieval, llm-gateway, auth (JWKS) |
+| recommendation-service | 8000 | `RECO_` | Redis (cache, limits) | `POST /v1/recommendations`, `POST /v1/recommendations/stream` (SSE), `POST /v1/explain`, `POST /v1/assistant`, `POST /v1/assistant/stream` (SSE), `POST /v1/admin/cache/clear` | eligibility, retrieval, llm-gateway, auth (JWKS) |
 | llm-gateway | 8001 | `LLMGW_` | none | `POST /v1/chat` (JSON or SSE), `GET /v1/models` | model servers listed in `models.yaml` |
 | embedding-service | 8002 | `EMBED_` | none | `POST /v1/embed` | local model / Ollama |
 | ingestion-service | 8003 | `INGEST_` | sqlite manifest (PVC) | `POST /v1/ingest`, `GET /v1/ingest/status`, `DELETE /v1/docs/{scheme_id}` | embedding, Qdrant, reco (cache clear) |
@@ -440,6 +464,8 @@ flowchart TD
   RAC --> RM["rag_models.dart: RagResponse / RagRecommendation / RagCitation"]
   RES --> DET["SchemeDetailScreen<br/>document checklist, portal link, TTS"]
   SET --> SS["SettingsService: language, state, AI toggle, document checks"]
+  MAIN -->|"RAG_API_URL set: MaterialApp.builder"| CHAT["ChatAssistantLayer / ChatAssistant<br/>floating chat on every screen"]
+  CHAT --> AAPI["AssistantApiClient.ask<br/>POST /v1/assistant/stream (SSE)"]
   DET --> TTS["TtsService (flutter_tts)"]
 ```
 
@@ -456,6 +482,8 @@ Key functions and what they call:
 | `lib/core/services/recommendation_api_client.dart` | `recommend()` | `POST {RAG_API_URL}/v1/recommendations` with `CitizenProfile.toJson()` (no name/phone/email), `X-Request-ID`, optional Bearer token from `AuthService.accessToken` |
 | `lib/core/services/auth_service.dart` | `signIn`, `signUp`, `completeOtp`, `refresh`, `signOut`, `deleteAccount` | remote: `AuthApiClient` + `TokenStore`; local: SharedPreferences accounts, `EmailOtpService` |
 | `lib/core/services/settings_service.dart` | `setLanguage`, `setSelectedState`, `setAiRecommendationsEnabled`, `toggleDocumentCheck` | `aiRecommendationsEnabled = RagConfig.isConfigured && preference` |
+| `lib/widgets/chat_assistant.dart` | `ChatAssistantLayer`, `ChatAssistant._send()` | placed in `MaterialApp.builder` (own `Overlay`, so it stays above every route); streams tokens into the reply bubble, numbered sources with portal links; history = earlier turns minus failed exchanges; UI strings `chat_*` in `app_translations.dart` |
+| `lib/core/services/assistant_api_client.dart` | `ask()` | `POST {RAG_API_URL}/v1/assistant/stream` with question, last 6 turns, language, `X-Request-ID`, optional Bearer token; parses SSE into `AssistantSources` / `AssistantToken` / `AssistantDone`; 3-minute idle timeout |
 | `lib/core/config/rag_config.dart`, `auth_config.dart` | `RagConfig.apiUrl`, `AuthConfig.apiUrl` | `String.fromEnvironment` → `--dart-define=RAG_API_URL=...`, `AUTH_API_URL=...` |
 | `tool/export_scheme_docs.dart` | `main()` | `SchemesCorpus.getSchemes()` → deterministic `backend/data/scheme_docs/<id>.md` + `<id>.hi.md` with front-matter matching `SchemeDocMeta` |
 | `tool/dump_engine_parity.dart` | `main()` | runs the Dart engine on profiles → fixture consumed by `eligibility-service/tests/test_parity.py` |
@@ -575,6 +603,8 @@ in `providers/__init__.py`, and referencing it in `models.yaml`. Nothing else ch
 | `RECO_CONTEXT_TOKEN_BUDGET` | 3000 | retrieved text budget for the prompt |
 | `RECO_DIRECT_LANGUAGES` / `RECO_PIVOT_LANGUAGE` | `en,hi` / `en` | languages the model writes directly; others are translated |
 | `RECO_LLM_TIMEOUT`, `RECO_REQUEST_DEADLINE` | 90, 120 | seconds |
+| `RECO_ASSISTANT_ALIAS`, `RECO_ASSISTANT_PROMPT_VERSION` | `assistant`, `v1` | model alias and prompt files of `/v1/assistant` |
+| `RECO_ASSISTANT_TOP_K`, `RECO_ASSISTANT_CONTEXT_TOKEN_BUDGET`, `RECO_ASSISTANT_HISTORY_TURNS`, `RECO_ASSISTANT_MAX_TOKENS` | 6, 2000, 6, 512 | passages, their token budget, earlier turns sent to the model, answer length |
 | `RECO_AUTH_MODE` | `optional` | `off` \| `optional` \| `required` |
 | `RECO_REDIS_URL` | "" | shared cache + limits (empty = in-memory, single replica) |
 | `RECO_RATE_LIMIT_PER_MINUTE` / `_USER` | 60 / 120 | per IP / per account |

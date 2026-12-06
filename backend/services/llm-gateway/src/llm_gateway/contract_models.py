@@ -261,3 +261,36 @@ class ExplainResponse(BaseModel):
     mode: Literal["rag", "rules_only"]
     trace_id: str
     fallback_reason: str | None = None
+
+
+class AssistantTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=2000)
+
+
+class AssistantRequest(BaseModel):
+    """A free-text question to the in-app assistant, answered only from retrieved scheme documents."""
+
+    message: str = Field(..., min_length=1, max_length=1000)
+    history: list[AssistantTurn] = Field([], max_length=12)  # earlier turns, oldest first
+    language: str = "en"
+    profile: CitizenProfile | None = None  # optional: narrows retrieval to the user's state
+    scheme_id: str | None = None  # optional: only this scheme's documents (asked from a scheme's screen)
+
+
+class AssistantSource(BaseModel):
+    chunk_id: str
+    scheme_id: str
+    name: str = ""
+    section: str = ""
+    url: str = ""  # official portal URL of the scheme, if known
+    text: str = ""
+
+
+class AssistantResponse(BaseModel):
+    answer: str
+    sources: list[AssistantSource] = []  # numbered [1], [2] ... in the order the answer cites them
+    answer_language: str = "en"
+    mode: Literal["rag", "retrieval_only", "no_documents"]
+    trace_id: str
+    fallback_reason: str | None = None  # why the model was not used (e.g. "llm_503")

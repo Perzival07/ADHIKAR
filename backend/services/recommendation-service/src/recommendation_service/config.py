@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 1024
     llm_temperature: float = 0.2
 
+    # in-app assistant (POST /v1/assistant): free-text questions answered from retrieved document passages
+    assistant_alias: str = "assistant"
+    assistant_prompt_version: str = "v1"
+    assistant_top_k: int = 6  # passages shown to the model (numbered [1]..[n])
+    assistant_chunks_per_scheme: int = 3
+    assistant_history_turns: int = 6  # earlier messages passed to the model
+    assistant_context_token_budget: int = 2000
+    assistant_max_tokens: int = 512
+
     # time limits (seconds)
     dependency_timeout: float = 15.0
     llm_timeout: float = 90.0

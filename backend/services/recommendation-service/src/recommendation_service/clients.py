@@ -76,7 +76,7 @@ class Clients:
         data = await self._post("eligibility-service", f"{self.s.eligibility_url.rstrip('/')}/v1/eligibility", body)
         return EligibilityResponse(**data).results
 
-    async def search(self, query: str, scheme_ids: list[str], state: str, language: str,
+    async def search(self, query: str, scheme_ids: list[str] | None, state: str | None, language: str,
                      top_k: int | None = None, per_scheme: int | None = None) -> list[Chunk]:
         body = SearchRequest(
             query=query, top_k=top_k or self.s.retrieval_top_k, max_chunks_per_scheme=per_scheme or self.s.chunks_per_scheme,

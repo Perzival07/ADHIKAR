@@ -3,7 +3,9 @@ import 'core/theme/app_theme.dart';
 import 'core/services/settings_service.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/latest_updates_service.dart';
+import 'core/config/rag_config.dart';
 import 'screens/splash_screen.dart';
+import 'widgets/chat_assistant.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,10 +46,13 @@ class AdhikarApp extends StatelessWidget {
           theme: AppTheme.lightTheme,
           locale: Locale(settings.currentLanguage),
           builder: (context, child) {
-            return Directionality(
+            final app = Directionality(
               textDirection: settings.isRtl ? TextDirection.rtl : TextDirection.ltr,
               child: child ?? const SizedBox.shrink(),
             );
+            // Floating assistant above every screen (needs the backend: RAG_API_URL).
+            if (!RagConfig.isConfigured) return app;
+            return ChatAssistantLayer(settings: settings, accessToken: auth.accessToken, child: app);
           },
           home: SplashScreen(
             settings: settings,

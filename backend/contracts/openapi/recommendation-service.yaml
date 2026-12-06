@@ -71,6 +71,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /v1/assistant:
+    post:
+      summary: 'Answer a free-text question from scheme documents (SSE: /v1/assistant/stream)'
+      operationId: post_v1_assistant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssistantResponse'
+        '422':
+          description: Validation error
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 components:
   schemas:
     ErrorResponse:
@@ -397,4 +422,122 @@ components:
       - mode
       - trace_id
       title: ExplainResponse
+      type: object
+    AssistantTurn:
+      properties:
+        role:
+          enum:
+          - user
+          - assistant
+          title: Role
+          type: string
+        content:
+          maxLength: 2000
+          title: Content
+          type: string
+      required:
+      - role
+      - content
+      title: AssistantTurn
+      type: object
+    AssistantRequest:
+      description: A free-text question to the in-app assistant, answered only from
+        retrieved scheme documents.
+      properties:
+        message:
+          maxLength: 1000
+          minLength: 1
+          title: Message
+          type: string
+        history:
+          default: []
+          items:
+            $ref: '#/components/schemas/AssistantTurn'
+          maxItems: 12
+          title: History
+          type: array
+        language:
+          default: en
+          title: Language
+          type: string
+        profile:
+          anyOf:
+          - $ref: '#/components/schemas/CitizenProfile'
+          - type: 'null'
+          default: null
+        scheme_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Scheme Id
+      required:
+      - message
+      title: AssistantRequest
+      type: object
+    AssistantSource:
+      properties:
+        chunk_id:
+          title: Chunk Id
+          type: string
+        scheme_id:
+          title: Scheme Id
+          type: string
+        name:
+          default: ''
+          title: Name
+          type: string
+        section:
+          default: ''
+          title: Section
+          type: string
+        url:
+          default: ''
+          title: Url
+          type: string
+        text:
+          default: ''
+          title: Text
+          type: string
+      required:
+      - chunk_id
+      - scheme_id
+      title: AssistantSource
+      type: object
+    AssistantResponse:
+      properties:
+        answer:
+          title: Answer
+          type: string
+        sources:
+          default: []
+          items:
+            $ref: '#/components/schemas/AssistantSource'
+          title: Sources
+          type: array
+        answer_language:
+          default: en
+          title: Answer Language
+          type: string
+        mode:
+          enum:
+          - rag
+          - retrieval_only
+          - no_documents
+          title: Mode
+          type: string
+        trace_id:
+          title: Trace Id
+          type: string
+        fallback_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          default: null
+          title: Fallback Reason
+      required:
+      - answer
+      - mode
+      - trace_id
+      title: AssistantResponse
       type: object

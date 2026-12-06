@@ -34,6 +34,7 @@ class FakeStack:
         self.chunks = [chunk("c_kisan_1", "pm_kisan", "PM-KISAN gives 6000 rupees per year."), chunk("c_kisan_2", "pm_kisan", "Apply at CSC."),
                        chunk("c_ayush_1", "ayushman", "Health cover of 5 lakh."), chunk("c_suk_1", "sukanya", "Savings for girl child.")]
         self.llm_mode = "ok"
+        self.assistant_reply = "PM-KISAN gives 6000 rupees per year [1]."
         self.translate_mode = "ok"  # ok | fail | short
         self.explain_mode = "ok"  # ok | bad_cites | empty | invalid
         self.llm_calls: list[dict] = []
@@ -92,8 +93,9 @@ class FakeStack:
             self.retrieval_calls.append(body)
             if self.retrieval_down:
                 raise httpx.ConnectError("down", request=request)
-            allowed = set(body["filters"]["scheme_ids"] or [])
-            return httpx.Response(200, json={"chunks": [c for c in self.chunks if c["scheme_id"] in allowed]})
+            ids = body["filters"]["scheme_ids"]  # None = any scheme (assistant questions)
+            found = [c for c in self.chunks if ids is None or c["scheme_id"] in ids]
+            return httpx.Response(200, json={"chunks": found[: body["top_k"]]})
         if port == 8001:
             self.llm_calls.append(body)
             if body.get("model_alias") == "translate":
@@ -121,6 +123,12 @@ class FakeStack:
                 raise httpx.ReadTimeout("slow", request=request)
             if self.llm_mode == "422":
                 return httpx.Response(422, json={"detail": "bad json", "raw": "x"})
+            if body.get("model_alias") == "assistant":
+                text = self.assistant_reply
+                if body.get("stream"):
+                    sse = "".join(f"data: {json.dumps({'delta': w if i == 0 else ' ' + w})}\n\n" for i, w in enumerate(text.split(" ")))
+                    return httpx.Response(200, content=(sse + "event: done\ndata: {}\n\n").encode(), headers={"content-type": "text/event-stream"})
+                return httpx.Response(200, json={"text": text, "json": None, "usage": {}, "provider": "mock", "model": "m"})
             if body.get("stream"):
                 text = "this is not json" if self.llm_mode == "invalid_json" else json.dumps(self._llm_json(body))
                 parts = [text[i : i + 40] for i in range(0, len(text), 40)]

@@ -9,6 +9,8 @@ Literal braces in prompt files are written `{{` / `}}` because files are rendere
 | `recommend.v1.system.md` / `.user.md` | Original long prompt. Kept for A/B comparison. |
 | `recommend.v2.system.md` / `.user.md` | **Default.** Compact prompt for small (<=3B) local models: short rules, one worked example, schema restated at the end. |
 | `explain.v1.*` | One scheme, deeper explanation (what, who, documents required, how to apply) for the detail screen. |
+| `assistant.v1.system.md` / `.user.md` | In-app assistant (`/v1/assistant`): answer one free-text question from numbered `<doc n="..">` passages, cite `[n]`, plain text. Version: `RECO_ASSISTANT_PROMPT_VERSION`. |
+| `assistant.v1.no_docs.md` / `.retrieval_only.md` | Fixed assistant replies used without the model (nothing retrieved / model unavailable). |
 | `translate.v1.system.md` | Translation of reasons/explanations when the target language is a "pivot" language. |
 | `query.v1.md` | Retrieval query built from the citizen profile. |
 | `intent_keywords.yaml` | Keywords added to the retrieval query per occupation/situation. |
