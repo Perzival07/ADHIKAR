@@ -15,7 +15,7 @@ from .conftest import SCHEME_MD, make_pdf
 def write(docs: Path, rel: str, text: str):
     p = docs / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text)
+    p.write_text(text, encoding="utf-8")
     return p
 
 
@@ -43,6 +43,15 @@ async def test_basic_ingest_payload_and_metadata(docs, make):
     assert p["flagged"] is False and len(p["chunk_id"]) == 64
 
 
+
+async def test_scheme_name_is_embedded_with_each_chunk_but_not_stored(docs, make, embedder):
+    write(docs, "pm_test.md", SCHEME_MD)
+    ing = make()
+    await ing.run()
+    doc_texts = [t for t in embedder.texts if t != "dimension probe"]
+    assert len(doc_texts) == 2 and all(t.startswith("PM Test\n") for t in doc_texts)
+    assert not any(p["text"].startswith("PM Test") for p in await points(ing))
+
 async def test_reingest_unchanged_is_noop(docs, make, embedder):
     write(docs, "pm_test.md", SCHEME_MD)
     ing = make()
@@ -58,7 +67,7 @@ async def test_changed_file_replaces_old_chunks(docs, make):
     f = write(docs, "pm_test.md", SCHEME_MD)
     ing = make()
     await ing.run()
-    f.write_text(SCHEME_MD.replace("Six thousand rupees per year.", "Nine thousand rupees per year."))
+    f.write_text(SCHEME_MD.replace("Six thousand rupees per year.", "Nine thousand rupees per year."), encoding="utf-8")
     st = await ing.run()
     assert st.files_processed == 1 and st.chunks_deleted == 2 and st.chunks_added == 2
     texts = " ".join(p["text"] for p in await points(ing))

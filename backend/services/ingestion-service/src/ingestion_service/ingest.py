@@ -128,7 +128,9 @@ class Ingestor:
         uniq = list(dict.fromkeys(ids))
         by_id = dict(zip(ids, raw, strict=True))
         raw_u = [by_id[i] for i in uniq]
-        vectors, _, _ = await self.embedder.embed([rc.text for rc in raw_u], "document") if raw_u else ([], "", 0)
+        # embed the scheme name with each chunk so a question naming the scheme finds its sections (the payload text is unchanged)
+        title = doc.meta.get("name") or doc.scheme_id
+        vectors, _, _ = await self.embedder.embed([f"{title}\n{rc.text}" for rc in raw_u], "document") if raw_u else ([], "", 0)
         deleted = 0
         if old:
             await self.store.delete_chunks(old.collection, old.chunk_ids)

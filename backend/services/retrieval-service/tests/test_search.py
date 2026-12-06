@@ -132,6 +132,15 @@ async def test_keyword_leg_finds_exact_term_semantic_may_miss(make_app, qdrant):
     assert "rare" in ids(r)
 
 
+
+async def test_keyword_leg_matches_the_scheme_name_not_only_the_text(make_app, qdrant):
+    # "Benefit" sections rarely repeat their scheme's name; other schemes' text may mention it
+    corp = [chunk(f"n{i}", f"s{i}", "generic welfare text number " + str(i)) for i in range(30)]
+    corp.append(chunk("own", "zxqvkisan", "6000 rupees per year in three instalments", section="Benefit"))
+    corp.append(chunk("other", "topup", "top-up paid on top of zxqvkisan for the same farmers"))
+    r = await run(make_app, qdrant, corp, {"query": "zxqvkisan", "top_k": 3}, pool=3)
+    assert "own" in ids(r)
+
 async def test_hybrid_weights_can_disable_keyword_leg(make_app, qdrant, corpus):
     on = await run(make_app, qdrant, corpus, {"query": "Khatauni", "top_k": 3})
     assert "k2" in ids(on)

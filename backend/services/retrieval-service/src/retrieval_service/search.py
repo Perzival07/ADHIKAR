@@ -125,7 +125,8 @@ class Searcher:
         for pl in scanned:
             payloads.setdefault(pl["chunk_id"], pl)
 
-        kw = bm25_rank(req.query, {pl["chunk_id"]: pl.get("text", "") for pl in scanned})
+        # the scheme name is scored with the text: a section like "Benefit" rarely repeats the scheme it belongs to
+        kw = bm25_rank(req.query, {pl["chunk_id"]: f"{pl.get('name') or ''}\n{pl.get('text', '')}" for pl in scanned})
         kw_ids = [cid for cid, _ in kw][: self.s.pool]
 
         fused = rrf([(self.s.weight_semantic, sem_ids), (self.s.weight_keyword, kw_ids)], self.s.rrf_k)
