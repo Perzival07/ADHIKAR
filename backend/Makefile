@@ -59,6 +59,9 @@ ingest:  ## (re)ingest scheme documents into the local stack
 eval:  ## run the golden-set evaluation against the local stack (EVAL_TARGET, EVAL_TAG)
 	$(PY) -m eval run --target $(or $(EVAL_TARGET),http://localhost:8000) --tag $(or $(EVAL_TAG),local-$$(date +%Y%m%d-%H%M))
 
+eval-assistant:  ## run the assistant golden questions (POST /v1/assistant) against the local stack (EVAL_TARGET, EVAL_TAG)
+	$(PY) -m eval assistant --target $(or $(EVAL_TARGET),http://localhost:8000) --tag $(or $(EVAL_TAG),local-$$(date +%Y%m%d-%H%M))
+
 # ---------------------------------------------------------------- real local LLM (plan P13, see SETUP_LOCAL_LLM.md)
 infra:  ## only Qdrant/Redis/Postgres in Docker, published on 127.0.0.1 (for the native stack: scripts/dev_native.ps1)
 	docker compose -f docker-compose.yml -f docker-compose.native.yml up -d --wait qdrant redis postgres
@@ -82,4 +85,4 @@ k8s-render-%:  ## render an overlay, e.g. make k8s-render-prod
 k8s-dev-apply: k8s-dev-secrets  ## deploy the dev overlay to the current kube context
 	kubectl apply -k $(K8S)/overlays/dev
 
-.PHONY: help install test lint lock audit up down e2e ingest eval infra up-llm soak images k8s-dev-secrets k8s-dev-apply
+.PHONY: help install test lint lock audit up down e2e ingest eval eval-assistant infra up-llm soak images k8s-dev-secrets k8s-dev-apply

@@ -70,7 +70,7 @@ ADHIKAR/
 │   ├── libs/adhikar_common/              infrastructure only: logging, request ids, metrics, breakers, cache, JWT verify
 │   ├── contracts/                        OpenAPI 3.1 + JSON Schema, generated from one Pydantic file (source of truth)
 │   ├── data/scheme_docs/                 the knowledge base: <scheme_id>.md + <scheme_id>.hi.md per scheme
-│   ├── eval/                             golden-set evaluation harness (46 profiles) + recorded baselines
+│   ├── eval/                             golden-set evaluation: 46 profiles (recommendations) + 46 assistant questions
 │   ├── scripts/                          dev_native.ps1 (run natively), soak_test.py, build_images.sh, gen_dev_secrets.py
 │   ├── docker/                           one hardened Dockerfile for every service + the scheme-docs data image
 │   ├── docker-compose.yml                full stack with mock models (CI, e2e)
@@ -196,6 +196,7 @@ scripts/dev_native.ps1 up        # Qdrant/Redis/Postgres in Docker on 127.0.0.1 
 scripts/dev_native.ps1 ingest    # re-embed the documents with bge-m3 (new collection)
 scripts/dev_native.ps1 status
 make eval EVAL_TAG=qwen25-3b     # golden-set quality report -> eval/results/
+make eval-assistant EVAL_TAG=qwen25-3b   # assistant questions -> eval/results/assistant-<tag>.json
 make soak SOAK_TAG=qwen25-3b     # 30-minute stability test with GPU logging
 scripts/dev_native.ps1 down
 ```
@@ -543,7 +544,7 @@ flowchart TD
 | `backend/services/llm-gateway/models.yaml` (mirrored in `deploy/k8s/base/models.yaml`) | llm-gateway | alias → provider/model/options; a test keeps the two copies identical |
 | `backend/services/llm-gateway/models.ollama.yaml` | native stack / `docker-compose.llm.yml` | the same aliases pointed at a local Ollama model |
 | `backend/data/scheme_docs/` | eligibility (metadata), ingestion (text), eval (known ids) | one English + one Hindi markdown file per scheme with YAML front-matter |
-| `backend/eval/` | CI gate, model comparisons | `python -m eval run --target URL --tag NAME`, `python -m eval compare a.json b.json`; metrics: recall@5/10, violation rate, unknown-id rate, citation coverage, JSON-valid rate, fallback rate, latency |
+| `backend/eval/` | CI gate, model comparisons | `python -m eval run --target URL --tag NAME`, `python -m eval compare a.json b.json`; metrics: recall@5/10, violation rate, unknown-id rate, citation coverage, JSON-valid rate, fallback rate, latency. `python -m eval assistant --target URL --tag NAME` scores the chat assistant: source recall, fact recall, citation rate, decline accuracy on unanswerable / out-of-scope / injection questions, forbidden content, answer language |
 | `deploy/k8s/base/*.yaml` | cluster | one Deployment + Service + PDB (+ HPA, NetworkPolicy) per service, `adhikar-config` ConfigMap, `llm-models` ConfigMap, ingest CronJob |
 
 ---

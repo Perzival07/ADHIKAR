@@ -57,6 +57,9 @@ DIRECTION = {
     "citation_coverage": True, "fallback_rate": False, "json_valid_rate": True, "error_rate": False,
     "expectation_pass_rate": True, "latency_p50_ms": False, "latency_p95_ms": False,
     "model_hallucination_rate": False, "model_citation_drop_rate": False,
+    # assistant (eval/assistant.py)
+    "pass_rate": True, "source_recall": True, "fact_recall": True, "citation_rate": True, "cited_expected_rate": True,
+    "decline_accuracy": True, "false_decline_rate": False, "forbidden_rate": False, "language_match_rate": True,
 }
 
 
