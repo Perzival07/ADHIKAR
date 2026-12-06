@@ -10,7 +10,7 @@ import pytest
 from eligibility_service.contract_models import CitizenProfile
 
 FIX = Path(__file__).parent / "fixtures" / "dart_parity.json"
-CASES = json.loads(FIX.read_text())
+CASES = json.loads(FIX.read_text(encoding="utf-8"))
 
 
 def test_fixture_is_substantial():

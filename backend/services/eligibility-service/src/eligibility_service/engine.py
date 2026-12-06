@@ -48,7 +48,7 @@ class Rules:
 
     @classmethod
     def load(cls, rules_dir: Path = RULES_DIR) -> Rules:
-        schema = json.loads((rules_dir / "rules.schema.json").read_text())
+        schema = json.loads((rules_dir / "rules.schema.json").read_text(encoding="utf-8"))
         specific: dict[str, tuple[list[Outcome], Outcome]] = {}
         generic: list[Outcome] = []
         for f in sorted(rules_dir.glob("*.yaml")):

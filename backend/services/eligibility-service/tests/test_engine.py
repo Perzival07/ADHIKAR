@@ -93,12 +93,12 @@ def test_unverified_schemes_are_never_eligible(schemes, rules):
 
 
 def test_loader_ignores_translations_and_files_without_metadata(tmp_path):
-    (tmp_path / "a.md").write_text('---\nscheme_id: "a"\nname: "A"\n---\n## Summary\nhi')
-    (tmp_path / "a.hi.md").write_text('---\nscheme_id: "a"\nname: "ए"\nlanguage: "hi"\n---\nx')
-    (tmp_path / "nometa.md").write_text("## Summary\nno front matter")
-    (tmp_path / "README.md").write_text("# readme")
+    (tmp_path / "a.md").write_text('---\nscheme_id: "a"\nname: "A"\n---\n## Summary\nhi', encoding="utf-8")
+    (tmp_path / "a.hi.md").write_text('---\nscheme_id: "a"\nname: "ए"\nlanguage: "hi"\n---\nx', encoding="utf-8")
+    (tmp_path / "nometa.md").write_text("## Summary\nno front matter", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# readme", encoding="utf-8")
     (tmp_path / "folder").mkdir()
-    (tmp_path / "folder" / "meta.yaml").write_text('scheme_id: "folder"\nname: "F"\nstate_scope: "Assam"\nis_central: false\n')
+    (tmp_path / "folder" / "meta.yaml").write_text('scheme_id: "folder"\nname: "F"\nstate_scope: "Assam"\nis_central: false\n', encoding="utf-8")
     from eligibility_service.schemes import load_schemes
 
     got = load_schemes(str(tmp_path))
@@ -116,7 +116,7 @@ def test_all_shipped_rule_files_validate_against_schema_and_dsl():
     rules = Rules.load()
     assert len(rules.specific) >= 41 and len(rules.generic) >= 10
     for f in RULES_DIR.glob("*.yaml"):
-        assert yaml.safe_load(f.read_text())["version"] == 1
+        assert yaml.safe_load(f.read_text(encoding="utf-8"))["version"] == 1
 
 
 # Rules for schemes that are not in the corpus yet. They are dead until a document with that scheme_id is added.
@@ -136,11 +136,11 @@ def test_every_scheme_rule_targets_a_scheme_in_the_corpus(schemes, rules):
 
 def _write_rules(tmp_path, mutate):
     for f in RULES_DIR.iterdir():
-        (tmp_path / f.name).write_text(f.read_text())
+        (tmp_path / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
     target = tmp_path / "central.yaml"
-    data = yaml.safe_load(target.read_text())
+    data = yaml.safe_load(target.read_text(encoding="utf-8"))
     mutate(data)
-    target.write_text(yaml.safe_dump(data))
+    target.write_text(yaml.safe_dump(data), encoding="utf-8")
     return tmp_path
 
 
@@ -161,9 +161,9 @@ def test_invalid_rules_are_rejected(tmp_path, mutate, message):
 
 def test_duplicate_scheme_rule_rejected(tmp_path):
     d = _write_rules(tmp_path, lambda data: None)
-    state = yaml.safe_load((d / "state.yaml").read_text())
+    state = yaml.safe_load((d / "state.yaml").read_text(encoding="utf-8"))
     state["schemes"]["pm_kisan"] = copy.deepcopy({"outcomes": []})
-    (d / "state.yaml").write_text(yaml.safe_dump(state))
+    (d / "state.yaml").write_text(yaml.safe_dump(state), encoding="utf-8")
     with pytest.raises(RuleError, match="duplicate"):
         Rules.load(d)
 
@@ -209,10 +209,10 @@ def test_api_full_evaluation_covers_whole_corpus():
 
 
 def test_reload_endpoint_and_bad_reload_keeps_old_state(tmp_path):
-    (tmp_path / "a.md").write_text('---\nscheme_id: "a"\nname: "A"\ncategory: "x"\n---\n## Summary\ns\n\n## Eligibility\nYou qualify.\n')
+    (tmp_path / "a.md").write_text('---\nscheme_id: "a"\nname: "A"\ncategory: "x"\n---\n## Summary\ns\n\n## Eligibility\nYou qualify.\n', encoding="utf-8")
     c = TestClient(create_app(Settings(docs_dir=str(tmp_path))))
     assert c.get("/ready").json()["checks"]["schemes_loaded"] == 1
-    (tmp_path / "b.md").write_text('---\nscheme_id: "b"\nname: "B"\n---\n## Summary\ns')
+    (tmp_path / "b.md").write_text('---\nscheme_id: "b"\nname: "B"\n---\n## Summary\ns', encoding="utf-8")
     assert c.post("/v1/admin/reload").json() == {"schemes": 2}
     assert len(c.post("/v1/eligibility", json={"profile": {}}).json()["results"]) == 2
 

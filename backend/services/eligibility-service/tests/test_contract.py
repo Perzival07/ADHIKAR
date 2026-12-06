@@ -16,7 +16,7 @@ def _schema_props(components, name):
 
 
 def test_paths_and_methods_match_contract():
-    spec = yaml.safe_load(SPEC.read_text())
+    spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     live = create_app().openapi()
     for path, methods in spec["paths"].items():
         assert path in live["paths"], f"missing path {path}"
@@ -25,7 +25,7 @@ def test_paths_and_methods_match_contract():
 
 
 def test_component_schemas_match_contract():
-    spec = yaml.safe_load(SPEC.read_text())["components"]["schemas"]
+    spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))["components"]["schemas"]
     live = create_app().openapi()["components"]["schemas"]
     for name in spec:
         if name == "ErrorResponse":
